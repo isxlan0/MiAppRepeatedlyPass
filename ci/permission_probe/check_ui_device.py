@@ -15,7 +15,7 @@ PACKAGE='io.github.isxlan0.permissionprobe'
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial',required=True)
-    parser.add_argument('--users',type=int,nargs='+',choices=(0,999,998,997),default=(0,999,998,997))
+    parser.add_argument('--users',type=int,nargs='+',choices=(0,999,998,997,996,995,994),default=(0,999,998,997,996,995,994))
     args=parser.parse_args();adb=['adb','-s',args.serial]
     output=ROOT/'build/permission-probe/live-ui';output.mkdir(parents=True,exist_ok=True)
 
@@ -63,14 +63,14 @@ def main():
 
     def modes():
         return {str(user):shell(f'cmd appops get --user {user} {PACKAGE} MANAGE_EXTERNAL_STORAGE',True).strip()
-                for user in (0,999,998,997)}
+                for user in (0,999,998,997,996,995,994)}
 
     results=json.loads((output/'results.json').read_text(encoding='utf-8')) if (output/'results.json').exists() else {}
     subprocess.run(adb+['install','--user','0','-r',str(ROOT/'dist/permission-probe.apk')],check=True)
-    for user in (999,998,997):shell(f'pm install-existing --user {user} {PACKAGE}',True)
+    for user in (999,998,997,996,995,994):shell(f'pm install-existing --user {user} {PACKAGE}',True)
     def switch_ready(ns):return any(n.get('resource-id')=='com.android.settings:id/switchWidget' for n in ns)
     # Reset this one test package to make before/after identity assertions unambiguous.
-    for user in (0,999,998,997):
+    for user in (0,999,998,997,996,995,994):
         shell(f'cmd appops set --uid --user {user} {PACKAGE} MANAGE_EXTERNAL_STORAGE default',True)
         shell(f'cmd appops set --user {user} {PACKAGE} MANAGE_EXTERNAL_STORAGE default',True)
     for user in args.users:

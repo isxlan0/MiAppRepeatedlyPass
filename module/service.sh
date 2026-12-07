@@ -6,6 +6,16 @@ exec 9> "$MODDIR/service.lock"
 until [ "$(/system/bin/getprop sys.boot_completed)" = 1 ]; do sleep 2; done
 "$MODDIR/bin/miapp" status > "$MODDIR/status.log" 2>&1
 "$MODDIR/bin/miapp" boot-spaces > "$MODDIR/boot-spaces.log" 2>&1
+# Custom clone names are event-driven: inotifyd watches the registry directory
+# and runs sync-refresh.sh on each clones.properties replacement, which rebuilds
+# the launcher TSV and restarts the launcher so renames take effect at once.
+# No polling: an idle device does no name-sync work at all.
+# Watch the same registry directory Java uses (legacy installs keep miapp_instances).
+DATA_DIR=/data/system/miapp_xspace
+[ -d /data/system/miapp_instances ] && DATA_DIR=/data/system/miapp_instances
+mkdir -p "$DATA_DIR"
+/system/bin/pkill -f 'sync-refresh.sh' 2>/dev/null
+/system/bin/inotifyd "$MODDIR/sync-refresh.sh" "$DATA_DIR:nmy" > /data/local/tmp/miapp-inotifyd.log 2>&1 &
 # Regenerate only after package/locale changes. The owner-label map is published
 # atomically and survives boots; native Runtime reloads it on the next DTO encode.
 last_labels=

@@ -7,7 +7,7 @@ public final class CloneRoutingTest {
     public static void main(String[] args){
         for(String provider:new String[]{"com.eg.android.AlipayGphone","com.tencent.mm","example.oauth.provider"}){
             CallingRelations routes=new CallingRelations();
-            for(int user:new int[]{0,999,998,997}){
+            for(int user:new int[]{0,999,998,997,996,995,994}){
                 routes.remember("example.client",user,provider,0,100);
                 check(routes.take(provider,0,"example.client",101)==user,"return to originating user "+user);
                 check(routes.take(provider,0,"example.client",102)==CallingRelations.NONE,"one-shot return route");

@@ -175,7 +175,7 @@ public final class ProbeActivity extends Activity {
     }
     private JSONObject files()throws JSONException{
         JSONObject result=new JSONObject();File root=Environment.getExternalStorageDirectory();result.put("root",root.getPath());
-        for(int user:new int[]{0,999,998,997}){
+        for(int user:new int[]{0,999,998,997,996,995,994}){
             File f=new File("/storage/emulated/"+user+"/Pictures/MiAppPermissionProbe/"+PREFIX+user+".png");
             JSONObject item=new JSONObject();try(InputStream in=new FileInputStream(f)){item.put("read",in.read()>=0);}
             catch(Exception e){item.put("error",e.toString());}result.put(Integer.toString(user),item);

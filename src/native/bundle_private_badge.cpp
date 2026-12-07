@@ -1,4 +1,6 @@
 #include <cstdint>
+#include <atomic>
+#include <mutex>
 #include <dlfcn.h>
 #include <cstdlib>
 #include <cstring>
@@ -14,16 +16,17 @@
 struct alignas(8) RustBadgeResult { uint8_t bytes[40]; };
 extern "C" RustBadgeResult clone_badge(void*,const int32_t*) __asm__(BADGE_SYMBOL);
 using Function=RustBadgeResult(*)(void*,const int32_t*);
-static Function original=nullptr;
+static std::atomic<Function> original{nullptr};
+static std::once_flag installOnce;
 static void absolute_jump(uint8_t* code,const void* target){
     const uint32_t jump[]={0x58000050,0xd61f0200}; // ldr x16, PC+8; br x16
     std::memcpy(code,jump,8);std::memcpy(code+8,&target,8);
 }
-__attribute__((constructor)) static void intercept_internal_calls(){
+static void intercept_internal_calls(){
     void* library=dlopen("libmiapp_bundle_private_orig.so",RTLD_NOW|RTLD_LOCAL);
     auto entry=library?reinterpret_cast<uint8_t*>(dlsym(library,BADGE_SYMBOL)):nullptr;
     if(!entry)return;
-    original=reinterpret_cast<Function>(entry);
+    original.store(reinterpret_cast<Function>(entry),std::memory_order_release);
     // Internal Rust calls use direct branches and bypass ELF symbol interposition.
     // These four pinned instructions contain no PC-relative operands; preserve PAC and stack setup.
     if(!miapp::rustEntry(entry)){__android_log_print(ANDROID_LOG_ERROR,"MiAppNativeBadge","Rust entry mismatch");return;}
@@ -36,14 +39,23 @@ __attribute__((constructor)) static void intercept_internal_calls(){
     auto page=reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(entry)&~(pageSize-1));
     size_t span=((reinterpret_cast<uintptr_t>(entry)+16-reinterpret_cast<uintptr_t>(page)+pageSize-1)/pageSize)*pageSize;
     if(mprotect(page,span,PROT_READ|PROT_WRITE|PROT_EXEC)!=0){munmap(trampoline,pageSize);__android_log_print(ANDROID_LOG_ERROR,"MiAppNativeBadge","Rust entry protection refused");return;}
-    original=reinterpret_cast<Function>(trampoline);
+    original.store(reinterpret_cast<Function>(trampoline),std::memory_order_release);
     absolute_jump(entry,reinterpret_cast<void*>(clone_badge));
     __builtin___clear_cache(reinterpret_cast<char*>(entry),reinterpret_cast<char*>(entry+16));
     mprotect(page,span,PROT_READ|PROT_EXEC);
     __android_log_print(ANDROID_LOG_INFO,"MiAppNativeBadge","Rust direct calls intercepted");
 }
 extern "C" __attribute__((visibility("default"))) RustBadgeResult clone_badge(void* manager,const int32_t* user){
-    if(!original)std::abort();
+    // A DSO constructor may call us before ours ran; install lazily exactly once.
+    std::call_once(installOnce,[]{
+        if(original.load(std::memory_order_acquire))return;
+        intercept_internal_calls();
+    });
+    Function fn=original.load(std::memory_order_acquire);
+    if(!fn){
+        __android_log_print(ANDROID_LOG_WARN,"MiAppNativeBadge","clone_badge before trampoline; badge passthrough");
+        RustBadgeResult zero{};return zero;
+    }
     using Predicate=bool(*)(int32_t);
     static Predicate registered=[](){
         void* library=dlopen("libhyper_os_security_public.so",RTLD_NOW|RTLD_LOCAL);
@@ -52,7 +64,9 @@ extern "C" __attribute__((visibility("default"))) RustBadgeResult clone_badge(vo
     int32_t artwork=999;
     if(user&&*user!=999&&registered&&registered(*user)){
         __android_log_print(ANDROID_LOG_INFO,"MiAppNativeBadge","Rust badge artwork user=%d -> 999",*user);
-        return original(manager,&artwork);
+        return fn(manager,&artwork);
     }
-    return original(manager,user);
+    return fn(manager,user);
 }
+
+__attribute__((constructor)) static void install_early(){std::call_once(installOnce,intercept_internal_calls);}

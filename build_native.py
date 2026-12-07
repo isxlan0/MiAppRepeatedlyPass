@@ -8,6 +8,7 @@ OUT=ROOT/'module/system/system_ext/lib64'
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
+    (ROOT/'module/bin').mkdir(parents=True,exist_ok=True)
     generated=ROOT/'build/native-generated';generated.mkdir(parents=True,exist_ok=True)
     java=ROOT/'src/main/java/io/github/isxlan0/miappxspace'
     arrays=re.findall(r'static final int\[\] (\w+)\s*=\s*\{([^}]+)\}',(java/'NativePatterns.java').read_text())

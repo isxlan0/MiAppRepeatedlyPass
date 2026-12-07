@@ -4,7 +4,7 @@ static std::string labelPath;
 #define MIAPP_OWNER_LABELS_PATH labelPath.c_str()
 #include "../src/native/runtime_titles.cpp"
 MiappLayout miapp_layout{};
-extern "C" bool Security_is_xspace_user_id(int32_t id){return id>=997&&id<=999;}
+extern "C" bool Security_is_xspace_user_id(int32_t id){return id>=994&&id<=999;}
 
 static void owned(uint64_t* out,const std::string& text){
     void* data=std::malloc(text.size());assert(data);std::memcpy(data,text.data(),text.size());
@@ -31,7 +31,7 @@ int main(int argc,char** argv){
     FILE* file=std::fopen(labelPath.c_str(),"w");assert(file);
     std::fputs("com.test.app\t微信\n",file);assert(std::fclose(file)==0);
     encode=consume;
-    for(int user:{0,997,998,999,996,1019}){
+    for(int user:{0,999,998,997,996,995,994,1019}){
         alignas(8) uint8_t item[0x208]={};
         *reinterpret_cast<uint32_t*>(item+0x200)=1;
         *reinterpret_cast<int32_t*>(item+0x204)=user;
@@ -39,16 +39,16 @@ int main(int argc,char** argv){
         owned(reinterpret_cast<uint64_t*>(item+0x30),"旧名称3");
         owned(reinterpret_cast<uint64_t*>(item+0x48),"旧名称3");
         auto package=reinterpret_cast<uint64_t*>(item+0x60);owned(package,"com.test.app");packagePointer=package[1];
-        expectedUser=user;expectedLabel=user>=997&&user<=999?"微信"+std::to_string(1001-user):"旧名称3";
+        expectedUser=user;expectedLabel=user>=994&&user<=999?"微信"+std::to_string(1001-user):"旧名称3";
         consumed=false;numbered_item(item,nullptr);assert(consumed);
     }
     getText=[](uint64_t* out,const char*,size_t,int32_t){owned(out,"微信");};
     getUser=[](void* info)->void*{return info;};getId=[](void* handle){return *static_cast<int32_t*>(handle);};
-    for(int user:{0,997,998,999,996,1019}){
+    for(int user:{0,999,998,997,996,995,994,1019}){
         uint64_t out[3]={};numbered_activity(out,"com.test.app",12,1,&user);
-        assert(text(out)==(user>=997&&user<=999?"微信"+std::to_string(1001-user):"微信"));
+        assert(text(out)==(user>=994&&user<=999?"微信"+std::to_string(1001-user):"微信"));
         std::free(reinterpret_cast<void*>(out[1]));
     }
     assert(!unlink(labelPath.c_str()));
-    puts("PASS: item/activity titles 999=2, 998=3, 997=4; owner and serial IDs preserved; owned strings consumed");
+    puts("PASS: item/activity titles 999=2..994=7; all six clone slots covered; owner and serial IDs preserved");
 }

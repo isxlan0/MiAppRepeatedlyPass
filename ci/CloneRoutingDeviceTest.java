@@ -55,12 +55,12 @@ public final class CloneRoutingDeviceTest {
     public static void main(String[] args)throws Throwable{
         ProfileBackend.ums=ProfileBackend.service("user","android.os.IUserManager");ProfileBackend.pm=new Packages();
         Manager manager=new Manager();
-        for(int from:new int[]{0,999,998,997})for(int to:new int[]{998,997}){
+        for(int from:new int[]{0,999,998,997,996,995,994})for(int to:new int[]{998,997,996,995,994}){
             check(ProfileRouting.crossUser(from,to)&&ProfileRouting.crossUser(to,from),"registered clone cross-user pair");
         }
         check(!ProfileRouting.crossUser(10,998)&&!ProfileRouting.crossUser(998,10),"second/work spaces remain outside clone routing");
         for(String provider:new String[]{"com.eg.android.AlipayGphone","com.tencent.mm","example.oauth.provider"}){
-            for(int user:new int[]{999,998,997}){
+            for(int user:new int[]{999,998,997,996,995,994}){
                 HookCallback.Param choice=launch(manager,"example.client",user,provider,user,false);
                 check("resolver".equals(((Intent)choice.getResult()).getAction()),"all brands show chooser "+provider+"/"+user);
                 HookCallback.Param dialog=scope(user*100000+12345,1000);
@@ -97,7 +97,7 @@ public final class CloneRoutingDeviceTest {
                 "android.settings.action.MANAGE_WRITE_SETTINGS","android.settings.MANAGE_UNKNOWN_APP_SOURCES","android.settings.REQUEST_SCHEDULE_EXACT_ALARM",
                 "android.settings.NOTIFICATION_POLICY_ACCESS_DETAIL_SETTINGS","android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"}){
             Intent request=new Intent(action,Uri.parse("package:example.client"));check(ManagementIntent.supported(request),"special action "+action);
-            for(int user:new int[]{999,998,997}){
+            for(int user:new int[]{999,998,997,996,995,994}){
                 Intent corrected=ManagementIntent.withIdentity(request,user,user*100000+12345);
                 Parcel parcel=Parcel.obtain();corrected.writeToParcel(parcel,0);parcel.setDataPosition(0);corrected=Intent.CREATOR.createFromParcel(parcel);parcel.recycle();
                 UserHandle handle=corrected.getParcelableExtra(ManagementIntent.USER_HANDLE);

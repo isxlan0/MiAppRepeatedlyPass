@@ -3,6 +3,7 @@ name: Build and release
 on:
   push:
     branches: ['**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,17 +38,18 @@ jobs:
       - name: Read release metadata
         id: metadata
         run: python release_metadata.py --github-output "$env:GITHUB_OUTPUT"
-      - name: Restore signing key
+      - name: Restore signing key (when configured)
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           MIAPP_SIGNING_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:SIGNING_KEYSTORE_BASE64) -or [string]::IsNullOrEmpty($env:MIAPP_SIGNING_PASSWORD)) {
-            throw 'Configure SIGNING_KEYSTORE_BASE64 and SIGNING_KEYSTORE_PASSWORD repository Secrets.'
+            Write-Host 'No signing Secrets configured; build.py will generate a local key.'
+          } else {
+            $signingPath = Join-Path $env:RUNNER_TEMP 'miapp-signing.p12'
+            [IO.File]::WriteAllBytes($signingPath, [Convert]::FromBase64String($env:SIGNING_KEYSTORE_BASE64))
+            "MIAPP_SIGNING_KEYSTORE=$signingPath" >> $env:GITHUB_ENV
           }
-          $signingPath = Join-Path $env:RUNNER_TEMP 'miapp-signing.p12'
-          [IO.File]::WriteAllBytes($signingPath, [Convert]::FromBase64String($env:SIGNING_KEYSTORE_BASE64))
-          "MIAPP_SIGNING_KEYSTORE=$signingPath" >> $env:GITHUB_ENV
       - name: Prepare Android SDK
         run: |
           $sdkPath = $env:ANDROID_HOME

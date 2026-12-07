@@ -33,7 +33,7 @@ TITLES={
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial',required=True)
-    parser.add_argument('--users',nargs='+',type=int,choices=(0,999,998,997),default=(0,999,998,997))
+    parser.add_argument('--users',nargs='+',type=int,choices=(0,999,998,997,996,995,994),default=(0,999,998,997,996,995,994))
     parser.add_argument('--entries',nargs='+',choices=ACTIONS,default=list(ACTIONS))
     args=parser.parse_args();adb=['adb','-s',args.serial]
     output=ROOT/'build/permission-probe/settings-ui';output.mkdir(parents=True,exist_ok=True)

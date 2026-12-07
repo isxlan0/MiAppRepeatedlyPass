@@ -14,7 +14,10 @@ static void destroyed(void*){}
 static binder_status_t incoming(AIBinder*,transaction_code_t,const AParcel*,AParcel*){return STATUS_UNKNOWN_TRANSACTION;}
 extern "C" __attribute__((visibility("default"))) bool Security_is_xspace_user_id(int32_t id){
     miapp_ensure_dart_badges();
-    if(id==999)return true;
+    // Fixed module slots: return true synchronously, no Binder round-trip.
+    // This removes the startup-storm Binder burst and fixes the missing-996
+    // case when the user service has not registered the clone yet.
+    if(id>=994&&id<=999)return true;
     if(id<900||id>998)return false;
     static std::mutex mutex;
     static bool values[99]={};

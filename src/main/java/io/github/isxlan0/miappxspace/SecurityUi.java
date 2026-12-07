@@ -55,9 +55,10 @@ final class SecurityUi {
                 Intent outer=(Intent)JavaBindings.get("resolver.outer",m.thisObject);
                 String pkg=outer.getStringExtra("android.intent.extra.xspace_resolver_activity_aim_package");
                 if(pkg==null)return;
-                int[] ids=ProfileRpc.call("instances",pkg,-1).getIntArray("ids");
+                Bundle instances=ProfileRpc.call("instances",pkg,-1);
+                int[] ids=instances.getIntArray("ids");
                 if(ids==null||ids.length<2)return;
-                chooser(m.thisObject,outer,pkg,ids);m.setResult(null);
+                chooser(m.thisObject,outer,pkg,ids,instances.getBundle("names"));m.setResult(null);
             }
         });
     }
@@ -78,7 +79,8 @@ final class SecurityUi {
             Throwable error=null;try{work.run();}catch(Throwable e){error=e;}
             Throwable failure=error;new Handler(Looper.getMainLooper()).post(()->{
                 if(!valid(c))return;
-                if(failure!=null)message(c,failure);else after.run();
+                if(failure!=null){message(c,failure);return;}
+                try{after.run();}catch(Throwable t){message(c,t);}
             });
         },"XSpace-management").start();
     }
@@ -98,7 +100,33 @@ final class SecurityUi {
         ProfileStartup.boot(ProfileBackend.service("activity","android.app.IActivityManager"),
                             ProfileBackend.service("user","android.os.IUserManager"),id);
     }
-    static void chooser(Object runner,Intent outer,String pkg,int[] ids)throws Exception{
+    /** Names are stored in the module registry via the system RPC; the root
+     * service loop syncs them into the launcher label file within ~15s. */
+    static void renameClone(Activity activity,Context c,String pkg,int user,String fallback,Object fragment){
+        LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(c,24),dp(c,12),dp(c,24),0);
+        EditText input=new EditText(c);input.setSingleLine(true);
+        String preset=fallback;
+        try{Bundle current=ProfileRpc.call("query-name",pkg,user);if(current.containsKey("name"))preset=current.getString("name");}
+        catch(Throwable ignored){}
+        input.setText(preset);input.setSelection(input.getText().length());
+        box.addView(input);
+        TextView hint=new TextView(c);
+        hint.setText("保存后立即生效；清空并保存即恢复默认名称");
+        hint.setTextSize(12);box.addView(hint);
+        new AlertDialog.Builder(activity).setTitle("重命名分身").setView(box)
+            .setPositiveButton("保存",(d,w)->{
+                String text=input.getText().toString().trim();
+                async(c,"正在保存名称…",()->ProfileRpc.call("rename",pkg,user,text),()->{
+                    if(!valid(activity))return;
+                    new Handler(Looper.getMainLooper()).postDelayed(()->{
+                        try{NativePages.refresh(fragment);}catch(Throwable ignored){}
+                    },1500);
+                });
+            })
+            .setNegativeButton("取消",null).show();
+    }
+    static void chooser(Object runner,Intent outer,String pkg,int[] ids,android.os.Bundle names)throws Exception{
         Activity activity=(Activity)JavaBindings.get("resolver.activity",runner);Context context=activity;
         Intent original=outer.getParcelableExtra("android.intent.extra.xspace_resolver_activity_original_intent");
         if(original==null)throw new IllegalArgumentException("Missing original Intent");
@@ -125,7 +153,7 @@ final class SecurityUi {
             android.graphics.drawable.Drawable fresh=context.getPackageManager().getApplicationIcon(pkg);
             image.setImageDrawable(id==0?fresh:context.getPackageManager().getUserBadgedIcon(fresh,(UserHandle)HookReflect.newInstance(UserHandle.class,id)));
             row.addView(image,new LinearLayout.LayoutParams(dp(context,48),dp(context,48)));
-            TextView text=new TextView(context);text.setText(CloneSlots.label(label,id));text.setTextSize(17);text.setPadding(dp(context,16),0,0,0);row.addView(text);
+            TextView text=new TextView(context);text.setText(CloneSlots.display(names,label,id));text.setTextSize(17);text.setPadding(dp(context,16),0,0,0);row.addView(text);
             row.setContentDescription(label+"，"+name(id));row.setOnClickListener(v->{
                 try{
                     if(remember.isChecked())prefs.edit().putInt(savedKey,id).apply();
